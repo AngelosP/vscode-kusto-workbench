@@ -20,9 +20,15 @@ import { createPrimaryResultArtifactIdentity, type PersistedResultArtifactV1 } f
 const root = process.cwd();
 const packageJson = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
 	activationEvents: string[];
+	capabilities?: { agentsWindow?: { supported: boolean } };
 	scripts: { package: string };
 	dependencies: Record<string, string>;
 	contributes: {
+		customEditors: Array<{
+			viewType: string;
+			selector: Array<{ filenamePattern: string }>;
+			priority: string;
+		}>;
 		commands: Array<{ command: string; title: string }>;
 		walkthroughs: Array<{
 			id: string;
@@ -33,7 +39,7 @@ const packageJson = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 			commandPalette: Array<{ command: string; when?: string }>;
 			'view/title': Array<{ command: string; group?: string; when?: string }>;
 		};
-		configuration: { properties: Record<string, { scope?: string }> };
+		configuration: { properties: Record<string, { scope?: string; default?: unknown }> };
 	};
 };
 const externalMcpBootstrapPackageJson = JSON.parse(
@@ -1206,6 +1212,23 @@ describe('first-launch integration inventory', () => {
 		}
 	});
 
+	it('declares support for installed extensions in the Agents window', () => {
+		expect(packageJson.capabilities?.agentsWindow?.supported).toBe(true);
+	});
+
+	it('preserves all custom-editor selectors and automatic-opening priorities across windows', () => {
+		expect(packageJson.contributes.customEditors.map(editor => ({
+			viewType: editor.viewType,
+			patterns: editor.selector.map(selector => selector.filenamePattern),
+			priority: editor.priority,
+		}))).toEqual([
+			{ viewType: 'kusto.kqlxEditor', patterns: ['*.kqlx', '*.mdx', '*.sqlx'], priority: 'default' },
+			{ viewType: 'kusto.mdCompatEditor', patterns: ['*.md'], priority: 'option' },
+			{ viewType: 'kusto.kqlCompatEditor', patterns: ['*.kql', '*.csl'], priority: 'option' },
+			{ viewType: 'kusto.sqlCompatEditor', patterns: ['*.sql'], priority: 'option' },
+		]);
+	});
+
 	it('activates identity fixture setup before opening an editor', () => {
 		for (const command of [
 			'cleanupKustoIdentityChecklist',
@@ -1596,9 +1619,15 @@ describe('first-launch integration inventory', () => {
 		}
 	});
 
-	it('declares file-opening choices as profile-only application settings', () => {
-		for (const key of ['openKqlFiles', 'openCslFiles', 'openMdFiles', 'openSqlFiles']) {
-			expect(packageJson.contributes.configuration.properties[`kustoWorkbench.${key}`]?.scope, key).toBe('application');
+	it('preserves file-opening defaults as profile-only application settings', () => {
+		for (const [key, defaultValue] of [
+			['openKqlFiles', true],
+			['openCslFiles', true],
+			['openMdFiles', false],
+			['openSqlFiles', false],
+		] as const) {
+			expect(packageJson.contributes.configuration.properties[`kustoWorkbench.${key}`], key)
+				.toMatchObject({ scope: 'application', default: defaultValue });
 		}
 	});
 

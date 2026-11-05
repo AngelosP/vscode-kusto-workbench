@@ -225,6 +225,14 @@ First-use setup is profile-scoped and may be triggered by the first supported-fi
 - Editing defaults are application-scoped settings. Legacy global-state values migrate into those settings once and are then removed, so Reset Setting returns to the declared default. Configuration changes produce timestamp-monotonic revisions and update every live webview in every window without invoking document persistence. Legacy root preference fields loaded from old notebooks round-trip unchanged, but new global choices never enter the document signature. Automatic completion and Copilot ghost text are shared by Kusto and SQL; Smart documentation is Kusto-only.
 - Closing automatic setup writes nothing and suppresses another automatic prompt for that extension-host session. Skip records a terminal state while preserving inherited editing preferences.
 
+### Agents Window File Editors
+
+The manifest declares `capabilities.agentsWindow.supported: true`, allowing the extension to run in VS Code's Agents window. The same activation entry point registers the existing four custom-text-editor providers for `.kqlx`/`.mdx`/`.sqlx`, `.kql`/`.csl`, `.md`, and `.sql`; there is no separate Agents renderer or provider registry.
+
+Automatic opening continues through the application-scoped file preferences and the ownership-aware global association manager above. Providers remain registered when an optional file preference is off so explicit **Open With** still works. Existing native/previous-editor restoration, explicit editor overrides, and separate diff associations remain unchanged.
+
+Host admission must be verified with a normally installed VSIX. VS Code exempts development extensions from normal enablement checks, so a successful F5/development-host run cannot prove this capability works. See the installed-build Agents gate in [CONTRIBUTING.md](CONTRIBUTING.md#agents-window-installed-build-tests).
+
 ### Lit Section Components (`src/webview/sections/`)
 
 | Component | File | Purpose |

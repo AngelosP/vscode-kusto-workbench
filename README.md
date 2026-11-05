@@ -222,11 +222,14 @@ The Copilot agent can store development notes per file (corrections, schema hint
 
 To open a file:
 
-- `.kql` / `.csl`: open it normally (opens in compatibility mode)
+- `.kql` / `.csl`: open it normally (compatibility mode is enabled by default)
 - `.kqlx`: create an empty file and open it normally, or run `Kusto Workbench: Open .kqlx File`
-- `.sql`: open it normally (opens in compatibility mode)
+- `.sql`: enable `kustoWorkbench.openSqlFiles` for automatic compatibility-mode opening, or select Workbench with **Open With**
 - `.sqlx`: create an empty file and open it normally, or run `Kusto Workbench: Open .sqlx File`
 - `.mdx`: create an empty file and open it normally
+- `.md`: enable `kustoWorkbench.openMdFiles` for automatic Workbench opening, or select Workbench with **Open With**
+
+These same file editors are available in VS Code's **Agents window**, when the extension is enabled there. The existing `openKqlFiles`, `openCslFiles`, `openMdFiles`, and `openSqlFiles` settings still determine automatic opening; their defaults are unchanged. Turning a setting off preserves the existing association-restoration behavior, and Workbench remains available through **Open With**. Explicit VS Code editor choices and review-diff associations are not replaced.
 
 ## File formats (and "no file" mode)
 

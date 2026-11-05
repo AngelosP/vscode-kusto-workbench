@@ -10,6 +10,42 @@ on every `vscode-ext-test init` to stay current with framework updates),
 Read this file before every test session. Update it after every session with
 anything new you learned. Structure it however makes sense for this repo.
 
+## Learnings
+
+- **Agents installed-editor qualification:** Use the dedicated opt-in
+  `agents-window-custom-editors` fixture and a normally installed Workbench VSIX.
+  A controller-only development host is supported with `--window-kind agents`
+  and an exact `--target-pid`; do not put Workbench itself in
+  `--extensionDevelopmentPath` or force its support through settings. Development
+  extensions bypass eligibility checks. The missing-capability baseline failed
+  all seven actual Explorer-opening cases; the capability-enabled installed
+  candidate passed all seven, with provider-specific content and owned screenshots.
+- **Agents workspace and controls:** Select the disposable folder through the
+  real Agents workspace picker. `workspace.updateWorkspaceFolders` alone leaves
+  the session without a workspace. `sessions.focusNewSessionWorkspacePicker`,
+  keyboard selection of Open Folder, and the simple folder picker work without
+  sending an agent prompt. `revealInExplorer` followed by
+  `sessions.files.explorer.focus` and Enter exercises the real opening path.
+- **Focus-free evidence:** For editor content, use
+  `Then I take a focus-free screenshot of window "Agents" as "agents"`.
+  Region captures such as `in region 0, 0 size 320x120 as "detail"` retain exact
+  requested dimensions. Verify window-render provenance, owned target identity,
+  and no focus request. Retain the default/native mechanism when notifications
+  or pop-ups outside that render surface are part of the evidence.
+- **Installed-fixture authoring:** Disable optional Copilot inline suggestions
+  before typing so a model-consent dialog does not intercept native Save.
+  Production Markdown text is in shadow/light-DOM editor content, not reliably
+  in `body.textContent`; use shadow-aware selectors. The setup panel can coexist
+  with a visible file editor, so target its unique `kw-first-launch-setup` and
+  `#file-open...` controls rather than relying on a unique-visible-webview fallback.
+  Keep Scenario Outline substitutions in inline step expressions: the tested
+  CLI build did not substitute placeholders inside doc strings.
+- **Association restoration oracles:** A migrated mapping with unknown prior
+  ownership restores to `default`, by existing policy. Do not assume every
+  disabled preference removes its association. To test native Markdown defaults
+  specifically, prepare a known absent mapping while its preference is off,
+  then exercise the real opt-in/out controls and actual file-list reopening.
+
 ## Current Verification Checkpoint: Bounded Background Captures
 
 Status: the initial metadata/allocation fixes were committed locally as

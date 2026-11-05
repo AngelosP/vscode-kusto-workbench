@@ -65,7 +65,45 @@ Native walkthrough changes are covered by `firstLaunchIntegration.test.ts`. For 
 - For HTML dashboard, slicer, Power BI export, Power BI publish, dashboard prompt/tool, or exported skill template changes, add focused coverage in the existing webview/host suites when possible. The usual starting points are `tests/webview/host/powerBiExport.test.ts`, `tests/webview/kw-html-section-slicer.test.ts`, `tests/webview/host/message-protocol.test.ts`, and `tests/webview/host/skill-template.test.ts`.
 - Integration tests (`tests/integration/`) run inside VS Code's extension host with full API access.
 - Webview unit tests (`tests/webview/`) run via Vitest without VS Code.
-- E2E tests (`tests/e2e/`) use `vscode-extension-tester` (Selenium). Run with `npm run test:e2e`.
+- E2E tests (`tests/vscode-extension-tester/e2e/`) use `vscode-extension-tester`. Run the existing suite with `npm run test:e2e:full`, subject to its prepared-profile checks.
+
+### Agents Window Installed-Build Tests
+
+The dedicated `tests/vscode-extension-tester/e2e/opt-in/agents-window-custom-editors` gate exercises the real Agents Explorer, existing custom-editor providers, and native Save/reopen behavior. It is intentionally opt-in: the normal development-host launcher would bypass the extension-eligibility condition that this regression must test.
+
+Use an E2E CLI build supporting `--window-kind`, `--target-pid`, and focus-free screenshot steps. Prepare an isolated test root with separate `workspace`, `user-data`, `extensions`, and `shared-data` directories. Build with `npm run vsix` and install the VSIX into that test root's extension directory, never the user's live profile. Unpack the CLI's controller VSIX into a separate owned directory and load **only the controller** with `--extensionDevelopmentPath`; Workbench must remain a normally installed extension.
+
+Set these variables in the process that launches the isolated VS Code:
+
+| Variable | Value |
+| --- | --- |
+| `KW_AGENTS_TEST_ROOT` | Absolute isolated test-root path |
+| `KW_AGENTS_TEST_CDP_PORT` | Dedicated CDP port, also supplied with `--remote-debugging-port` |
+| `KW_AGENTS_TEST_NONCE` | Fresh run identity, such as a new GUID |
+| `KW_AGENTS_EXPECTED_WINDOW` | `agents` |
+| `VSCODE_EXT_TESTER_PORT` | Dedicated controller port |
+| `COPILOT_HOME` | A separate directory inside the test root |
+
+Use the existing configuration UI to enable all four optional file-opening preferences before the routing matrix. For a baseline that does not support Agents, perform this setup in a normal editor window using the same isolated profile, then close that owned window completely. Launch the test process with `--agents`, its isolated user-data/extension/shared-data paths, its dedicated CDP port, and the controller development path.
+
+Select the owned fixture folder through the **Agents workspace picker** and open its Files/Explorer view. Adding generic `workspaceFolders` alone does not establish the active session workspace. The fixture uses `revealInExplorer` only to select the real list item, followed by keyboard Enter to open it through the normal resolver; it does not force the editor with `vscode.openWith`.
+
+Run against the exact owned main PID:
+
+```powershell
+vscode-ext-test run --attach-devhost --window-kind agents --target-pid <owned-pid> --no-build --extension-path <controller-directory> --features <repo>\tests\vscode-extension-tester\e2e\opt-in\agents-window-custom-editors --controller-port <controller-port> --cdp-port <cdp-port> --timeout 45000
+```
+
+Attach mode's extension path identifies the controller-only development host. `--no-build` preserves the installed product under test. Record the installed VSIX hash, actual VS Code version, process identity, and `vs/sessions/electron-browser/sessions.html` main page. Do not enable Workbench through an `extensions.supportAgentsWindow` override.
+
+For editor content, prefer owned focus-free captures:
+
+```gherkin
+Then I take a focus-free screenshot of window "Agents" as "agents"
+Then I take a focus-free screenshot in region 0, 0 size 320x120 as "detail"
+```
+
+Check `PrintWindow-focus-free` provenance, verified target identity, and `focusRequested: false`, then inspect the PNGs. Keep the default foreground/native screenshot mechanism for notifications or pop-ups that a window-render capture may omit. The fixture disables optional inline suggestions so typing does not request model access; no live query or model call is needed.
 
 ### Coverage Gate
 
