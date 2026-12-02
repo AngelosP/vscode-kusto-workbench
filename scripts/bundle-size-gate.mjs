@@ -17,17 +17,18 @@ const DIST = join(__dirname, '..', 'dist');
 
 // ── Baselines (KB) — synchronized with the integrated production gate ──
 const BASELINES = {
-	'extension.js':                                        2501,
+	'extension.js':                                        2502,
 	'workbench-mcp-bridge.js':                              431,
 	'mcp-connector/connector.cjs':                           700,
 	'external-mcp-provider.js':                               80,
 	'external-mcp-setup.js':                                  150,
-	'webview/webview.bundle.js':                           3299,
-	'webview/md-editor.bundle.js':                          306,
+	'webview/webview.bundle.js':                           3306,
+	'webview/md-editor.bundle.js':                          308,
 	'webview/tutorial-viewer.bundle.js':                    154,
 	'webview/first-launch-setup.bundle.js':                  41,
 	'queryEditor/vendor/echarts/echarts.webview.js':        646,
 	'queryEditor/vendor/toastui-editor/toastui-editor.webview.js': 603,
+	'webview/vendor/mermaid/mermaid.webview.js':            3429,
 	'monaco/':                                            11445,
 };
 const BUFFER_KB = 50; // allow up to 50 KB growth per entry before failing

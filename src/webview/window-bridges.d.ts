@@ -146,8 +146,14 @@ declare global {
 			cacheBuster?: string;
 			copilotLogoUri?: string;
 			echartsUrl?: string;
+			mermaidUrl?: string;
+			scriptNonce?: string;
 			toastUiEditorUrl?: string;
 			toastUiCssUrls?: string[];
+		};
+		__kustoMermaid?: {
+			initialize(config: Record<string, unknown>): void;
+			render(id: string, source: string): Promise<{ svg: string }>;
 		};
 		MonacoEnvironment?: Record<string, any>;
 

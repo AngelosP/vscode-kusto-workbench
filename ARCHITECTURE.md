@@ -246,7 +246,7 @@ Host admission must be verified with a normally installed VSIX. VS Code exempts 
 | `kw-chart-section` | `kw-chart-section.ts` | Chart builder (line, area, bar, scatter, pie, funnel via ECharts) |
 | `chart-data-source.controller` | `chart-data-source.controller.ts` | ReactiveController for data source switching, dataset refresh, and per-source column memory |
 | `kw-transformation-section` | `kw-transformation-section.ts` | Data transformation expressions |
-| `kw-markdown-section` | `kw-markdown-section.ts` | Rich text / documentation (Toast UI editor) |
+| `kw-markdown-section` | `kw-markdown-section.ts` | Rich text / documentation (Toast UI editor). Mermaid fences render inline: a ProseMirror widget plugin in WYSIWYG, a debounced re-render of the Markdown-mode preview, and the shared lazy renderer in the Preview tab |
 | `kw-python-section` | `kw-python-section.ts` | Python code cells |
 | `kw-url-section` | `kw-url-section.ts` | Embedded web content / images |
 | `kw-html-section` | `kw-html-section.ts` | HTML dashboard editor/preview with provenance, slicers, data bridge, and Power BI actions |
@@ -297,6 +297,8 @@ When a Lit component has distinct behavioral concerns, each concern is extracted
 | `chart-renderer.ts` | ECharts rendering delegation |
 | `error-parser.ts` | Pure error parsing: JSON extraction, line positions, error model builder |
 | `viewer-utils.ts` | Pure viewer utilities: JSON formatting, syntax highlighting, value classification |
+| `mermaid-renderer.ts` | Lazy, offline Mermaid renderer shared by Markdown sections, Copilot chat, tutorials and the browser viewer: sanitizes SVG, rejects unsafe source, follows the VS Code light/dark theme and re-renders tracked diagrams when it changes |
+| `mermaid-wysiwyg-plugin.ts` | ProseMirror widget plugin that shows each Mermaid code block's diagram directly beneath it in WYSIWYG mode. Diagrams are decorations, not document content, so Markdown serialization, undo and persistence are unaffected |
 
 ## Host ↔ Webview Communication
 

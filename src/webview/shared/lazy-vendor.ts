@@ -1,4 +1,4 @@
-// Lazy loaders for heavy vendor scripts (ECharts, TOAST UI Editor).
+// Lazy loaders for heavy vendor scripts (ECharts, TOAST UI Editor, Mermaid).
 // Each loader injects a <script> tag on first call and returns a cached promise.
 // Multiple calls return the same promise (idempotent).
 
@@ -11,7 +11,7 @@ function loadGlobalScriptOnce(
 	isAvailable: () => boolean,
 	setPromise: (promise: Promise<void> | null) => void,
 	getPromise: () => Promise<void> | null,
-	options?: { disableAmd?: boolean }
+	options?: { disableAmd?: boolean; nonce?: string }
 ): Promise<void> {
 	if (isAvailable()) return Promise.resolve();
 	const existing = getPromise();
@@ -38,6 +38,7 @@ function loadGlobalScriptOnce(
 
 		const el = document.createElement('script');
 		el.src = url;
+		if (options?.nonce) el.nonce = options.nonce;
 		el.onload = () => {
 			try { restore?.(); } catch { /* ignore */ }
 			if (isAvailable()) {
@@ -153,6 +154,25 @@ export function ensureDomPurifyLoaded(): Promise<void> {
 		(promise) => { _domPurifyPromise = promise; },
 		() => _domPurifyPromise,
 		{ disableAmd: true }
+	);
+}
+
+let _mermaidPromise: Promise<void> | null = null;
+
+export function ensureMermaidLoaded(): Promise<void> {
+	if (typeof _win.__kustoMermaid?.render === 'function') return Promise.resolve();
+	const config = _win.__kustoQueryEditorConfig;
+	const url = config?.mermaidUrl;
+	if (typeof url !== 'string' || !url.trim()) {
+		return Promise.reject(new Error('Mermaid is required to render diagram code blocks, but no local Mermaid asset is configured.'));
+	}
+	return loadGlobalScriptOnce(
+		url,
+		'Mermaid',
+		() => typeof _win.__kustoMermaid?.render === 'function',
+		(promise) => { _mermaidPromise = promise; },
+		() => _mermaidPromise,
+		{ disableAmd: true, nonce: config?.scriptNonce }
 	);
 }
 

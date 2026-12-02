@@ -7,6 +7,7 @@ import { buildSearchRegex, navigateMatch, type SearchMode } from '../components/
 import { OverlayScrollbarsController } from '../components/overlay-scrollbars.controller.js';
 import { ICONS, iconRegistryStyles } from '../shared/icon-registry.js';
 import { ensureMarkdownPreviewLibsLoaded } from '../shared/lazy-vendor.js';
+import { renderMermaidBlocks } from '../shared/mermaid-renderer.js';
 import { osLibrarySheet } from '../shared/os-library-styles.js';
 import { osThemeSheet } from '../shared/os-theme-styles.js';
 import { scrollbarSheet } from '../shared/scrollbar-styles.js';
@@ -128,6 +129,11 @@ export class KwTutorialViewer extends LitElement {
 
 	protected override updated(_changedProperties: PropertyValues): void {
 		this.updateCompactLayoutObserver();
+		if (_changedProperties.has('renderedMarkdown') || _changedProperties.has('mode') || _changedProperties.has('selectedTutorialId')) {
+			for (const content of this.renderRoot.querySelectorAll('.markdown')) {
+				void renderMermaidBlocks(content).catch((error: unknown) => console.error('[kusto] Tutorial Mermaid render failed.', error));
+			}
+		}
 	}
 
 	render(): TemplateResult {

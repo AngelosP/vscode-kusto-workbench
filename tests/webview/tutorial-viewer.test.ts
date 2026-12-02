@@ -6,12 +6,22 @@ import { TUTORIAL_CONNECTION_REQUIRED_MESSAGE, type TutorialViewerSnapshot } fro
 
 let container: HTMLDivElement;
 let postedMessages: unknown[];
+const mermaidMock = {
+	initialize: vi.fn(),
+	render: vi.fn(),
+};
 
 function installMocks(): void {
 	postedMessages = [];
 	(globalThis as any).acquireVsCodeApi = () => ({ postMessage: (message: unknown) => postedMessages.push(message) });
-	(window as any).marked = { parse: (markdown: string) => markdown.replace(/^# (.+)$/m, '<h1>$1</h1>') };
+	(window as any).marked = {
+		parse: (markdown: string) => markdown
+			.replace(/^# (.+)$/m, '<h1>$1</h1>')
+			.replace(/```mermaid\n([\s\S]*?)\n```/g, '<pre><code class="language-mermaid">$1</code></pre>'),
+	};
 	(window as any).DOMPurify = { sanitize: (value: string) => value };
+	mermaidMock.render.mockReset().mockResolvedValue({ svg: '<svg xmlns="http://www.w3.org/2000/svg"><path/></svg>' });
+	(window as any).__kustoMermaid = mermaidMock;
 }
 
 function snapshot(overrides: Partial<TutorialViewerSnapshot> = {}): TutorialViewerSnapshot {
@@ -51,6 +61,26 @@ function createViewer(): KwTutorialViewer {
 	render(html`<kw-tutorial-viewer></kw-tutorial-viewer>`, container);
 	return container.querySelector('kw-tutorial-viewer')!;
 }
+
+describe('tutorial Mermaid Markdown', () => {
+	it('adds a separately sanitized diagram in the standard article beside its source', async () => {
+		const viewer = createViewer();
+		await sendSnapshot(viewer);
+		await sendTutorialContent(viewer, 'agent-start', '# Agent start\n\n```mermaid\nflowchart LR\n  A --> B\n```');
+
+		await vi.waitFor(() => expect(viewer.shadowRoot?.querySelector('.standard-content .kw-mermaid-diagram svg')).toBeTruthy());
+		expect(viewer.shadowRoot?.querySelector('.standard-content pre code')?.textContent).toContain('flowchart LR');
+	});
+
+	it('renders Mermaid in the compact article after the tutorial sanitizer runs', async () => {
+		const viewer = createViewer();
+		await sendSnapshot(viewer, snapshot({ preferredMode: 'compact' }));
+		await sendTutorialContent(viewer, 'agent-start', '# Agent start\n\n```mermaid\nflowchart TD\n  A --> B\n```');
+
+		await vi.waitFor(() => expect(viewer.shadowRoot?.querySelector('.compact-markdown .kw-mermaid-diagram svg')).toBeTruthy());
+		expect(viewer.shadowRoot?.querySelector('.compact-markdown pre code')?.textContent).toContain('flowchart TD');
+	});
+});
 
 async function sendSnapshot(viewer: KwTutorialViewer, nextSnapshot: TutorialViewerSnapshot = snapshot()): Promise<void> {
 	window.dispatchEvent(new MessageEvent('message', { data: { type: 'snapshot', snapshot: nextSnapshot } }));

@@ -187,7 +187,7 @@ SQL connections marked Leave No Trace fail closed: Kusto Workbench will not conn
 
 ### Markdown sections
 
-Full WYSIWYG and raw markdown editing powered by TOAST UI Editor. Add narrative text, documentation, and headings around your queries and charts to build complete reports.
+Full WYSIWYG and raw markdown editing powered by TOAST UI Editor. Add narrative text, documentation, and headings around your queries and charts to build complete reports. Mermaid code fences render as diagrams directly under their code block in Markdown sections and standalone `.md` files, follow your edits as you type, adopt the active VS Code theme, and are never written into the saved Markdown.
 
 ![Markdown editing](media/marketplace/markdown.png)
 

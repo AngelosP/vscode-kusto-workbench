@@ -2,6 +2,8 @@
 
 A Chromium browser extension (Chrome / Edge) that renders `.kqlx`, `.sqlx`, `.mdx`, `.kql`, and `.csl` Workbench files inline on **GitHub**, **Azure DevOps**, and **raw file URLs**.
 
+Mermaid code fences in supported Workbench files render inline in the viewer. The authored code remains visible, and the local Mermaid renderer is loaded only when a diagram is present.
+
 ## What's Included
 
 | Component | Description |
@@ -32,7 +34,7 @@ npm ci
 npm run package
 ```
 
-This produces the `dist/` folder at the repo root with Monaco, ECharts, Toast UI, and other vendor assets that the browser extension needs.
+This produces the `dist/` folder at the repo root with Monaco, ECharts, Toast UI, Mermaid, and other vendor assets that the browser extension needs.
 
 ### 2. Install browser extension dependencies
 

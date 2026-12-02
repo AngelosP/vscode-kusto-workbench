@@ -11,6 +11,12 @@
 	<kw-tutorial-viewer></kw-tutorial-viewer>
 	<script nonce="{{nonce}}" src="{{markedUri}}"></script>
 	<script nonce="{{nonce}}" src="{{purifyUri}}"></script>
+	<script nonce="{{nonce}}">
+		window.__kustoQueryEditorConfig = {
+			mermaidUrl: "{{mermaidUrl}}",
+			scriptNonce: "{{scriptNonce}}"
+		};
+	</script>
 	<script nonce="{{nonce}}" src="{{tutorialViewerBundleUri}}"></script>
 </body>
 </html>

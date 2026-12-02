@@ -13,6 +13,8 @@ import '../components/kw-section-shell.js';
 import { getScrollY, maybeAutoScrollWhileDragging, setPageScrollTop } from '../core/utils.js';
 import { registerPageScrollDismissable } from '../core/page-scroll-dismiss.js';
 import { ensureToastUiLoaded } from '../shared/lazy-vendor.js';
+import { renderMermaidBlocks } from '../shared/mermaid-renderer.js';
+import { createMermaidWysiwygPlugin } from '../shared/mermaid-wysiwyg-plugin.js';
 import { getMarkdownCursorPosition, getToastUiMarkdownCursorPosition } from '../shared/markdown-cursor-position.js';
 import type { MarkdownSectionState } from '../../shared/markdownSectionDefinition.js';
 import {
@@ -551,6 +553,7 @@ export class KwMarkdownSection extends LitElement implements SectionElement {
 		let initializingEditor = true;
 		let retired = false;
 		let normalizedMarkdown = '';
+		let mermaidPreviewTimer: ReturnType<typeof setTimeout> | undefined;
 		let operation: { baseline: string; event?: Event; finishing: boolean } | null = null;
 		const isCurrentEditor = () => !retired && this.isConnected && this._editorApi === api
 			&& this._getEditorContainer() === editorContainer
@@ -580,6 +583,17 @@ export class KwMarkdownSection extends LitElement implements SectionElement {
 			this._sourceText = normalizedMarkdown;
 			this._schedulePersist();
 			this._scheduleMdAutoExpand();
+		};
+		// TOAST UI replaces the Markdown-mode preview HTML on every change, so diagrams are re-rendered into it.
+		const scheduleMermaidPreview = () => {
+			if (mermaidPreviewTimer !== undefined) clearTimeout(mermaidPreviewTimer);
+			mermaidPreviewTimer = setTimeout(() => {
+				mermaidPreviewTimer = undefined;
+				if (retired) return;
+				const preview = editorContainer.querySelector<HTMLElement>('.toastui-editor-md-preview .toastui-editor-contents');
+				if (!preview) return;
+				void renderMermaidBlocks(preview).catch((error: unknown) => console.error('[kusto] Mermaid preview render failed.', error));
+			}, 250);
 		};
 		const finishOperation = (expected: typeof operation) => {
 			if (!expected || operation !== expected) return;
@@ -662,7 +676,10 @@ export class KwMarkdownSection extends LitElement implements SectionElement {
 				initialValue,
 				toolbarItems: toolbarItemsConfig,
 				customMarkdownRenderer: PORTABLE_MARKDOWN_RENDERER,
-				plugins: KwMarkdownSection._getToastUiPlugins(ToastEditor),
+				plugins: [
+					...KwMarkdownSection._getToastUiPlugins(ToastEditor),
+					createMermaidWysiwygPlugin({ onDiagramRendered: () => this._scheduleMdAutoExpand() }),
+				],
 				events: {
 					change: () => {
 						if (initializingEditor || this._switchingEditorMode || !isCurrentEditor()) return;
@@ -671,6 +688,7 @@ export class KwMarkdownSection extends LitElement implements SectionElement {
 					command: () => finishOperation(currentOperation()),
 					afterPreviewRender: () => {
 						try { KwMarkdownSection._rewriteToastUiImages(editorContainer); } catch (e) { console.error('[kusto]', e); }
+						scheduleMermaidPreview();
 					}
 				}
 			};
@@ -726,6 +744,7 @@ export class KwMarkdownSection extends LitElement implements SectionElement {
 				if (retired) return;
 				retired = true;
 				operation = null;
+				if (mermaidPreviewTimer !== undefined) clearTimeout(mermaidPreviewTimer);
 				removeAuthoringListeners();
 				removeKeyboardShortcuts();
 				try { this._cleanupMarkdownCursorStatus(); } catch (e) { console.error('[kusto]', e); }
@@ -881,6 +900,7 @@ export class KwMarkdownSection extends LitElement implements SectionElement {
 				events: {
 					afterPreviewRender: () => {
 						try { KwMarkdownSection._rewriteToastUiImages(viewerContainer); } catch (e) { console.error('[kusto]', e); }
+						void renderMermaidBlocks(viewerContainer).catch((error: unknown) => console.error('[kusto] Mermaid viewer render failed.', error));
 					}
 				}
 			};
@@ -898,6 +918,7 @@ export class KwMarkdownSection extends LitElement implements SectionElement {
 		try {
 			KwMarkdownSection._rewriteToastUiImages(viewerContainer);
 		} catch (e) { console.error('[kusto]', e); }
+		void renderMermaidBlocks(viewerContainer).catch((error: unknown) => console.error('[kusto] Mermaid viewer render failed.', error));
 
 		// Strip TOAST UI viewer chrome (border, padding) for cleaner preview rendering.
 		try {

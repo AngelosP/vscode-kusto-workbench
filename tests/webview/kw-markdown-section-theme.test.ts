@@ -19,9 +19,10 @@ vi.mock('../../src/webview/core/markdown-document-client.js', () => ({
 	requestHostOwnedMarkdownRemove: vi.fn(),
 }));
 
-vi.mock('../../src/webview/shared/lazy-vendor.js', () => ({
-	ensureToastUiLoaded: vi.fn(() => Promise.resolve()),
-}));
+vi.mock('../../src/webview/shared/lazy-vendor.js', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('../../src/webview/shared/lazy-vendor.js')>();
+	return { ...actual, ensureToastUiLoaded: vi.fn(() => Promise.resolve()) };
+});
 
 import { KwMarkdownSection, commitMarkdownDocumentState } from '../../src/webview/sections/kw-markdown-section.js';
 import { pState } from '../../src/webview/shared/persistence-state.js';
@@ -532,11 +533,13 @@ describe('KwMarkdownSection authored operation boundaries', () => {
 		el: HTMLElement;
 		initialValue: string;
 		viewer?: boolean;
+		plugins?: unknown[];
 		toolbarItems?: Array<Array<string | { name: string; el: HTMLElement }>>;
 		events: { change?: () => void; command?: () => void; afterPreviewRender?: () => void };
 	};
 
 	class FakeToastEditor {
+		static lastViewer: FakeToastEditor | undefined;
 		markdown: string;
 		nextInput: string | undefined;
 		deferInput = false;
@@ -562,6 +565,8 @@ describe('KwMarkdownSection authored operation boundaries', () => {
 			this.markdown = normalize(options.initialValue);
 			if (options.viewer) {
 				createFakeToastUiViewerDom(options.el, false);
+				FakeToastEditor.lastViewer = this;
+				this.renderViewerHtml();
 				return;
 			}
 			createFakeToastUiEditorDom(options.el, false);
@@ -603,6 +608,18 @@ describe('KwMarkdownSection authored operation boundaries', () => {
 			this.options.events.change?.();
 			queueMicrotask(() => this.options.events.change?.());
 		}
+		/** Mimics the viewer HTML TOAST UI produces for a Mermaid fence. */
+		renderViewerHtml(): void {
+			const contents = this.options.el.querySelector('.toastui-editor-contents');
+			const fence = /```mermaid\n([\s\S]*?)\n```/.exec(this.options.initialValue);
+			if (!contents || !fence) return;
+			const pre = document.createElement('pre');
+			const code = document.createElement('code');
+			code.className = 'language-mermaid';
+			code.textContent = fence[1];
+			pre.appendChild(code);
+			contents.replaceChildren(pre);
+		}
 		authorMarkdown(text: string): void {
 			this.history.push(this.markdown);
 			this.future = [];
@@ -614,6 +631,13 @@ describe('KwMarkdownSection authored operation boundaries', () => {
 			this.markdown = normalize(text);
 			this.history = [];
 			this.future = [];
+			if (this.options.viewer) {
+				// A viewer redraws its HTML and reports it, as TOAST UI does.
+				this.options.initialValue = text;
+				this.renderViewerHtml();
+				this.options.events.afterPreviewRender?.();
+				return;
+			}
 			this.emitChange();
 		}
 		changeMode(): void { this.emitChange(); }
@@ -713,6 +737,115 @@ describe('KwMarkdownSection authored operation boundaries', () => {
 		assertExactText(section, text);
 		expect(requestHostOwnedMarkdownPatch).not.toHaveBeenCalled();
 		expect(legacyPersist).not.toHaveBeenCalled();
+	});
+
+	describe('Mermaid diagrams', () => {
+		const source = '```mermaid\nflowchart LR\n  A --> B\n```';
+		const flowchart = 'flowchart LR\n  A --> B';
+		// The renderer keeps the first Mermaid API it sees, so one stable object serves every test here.
+		const mermaidApi = { initialize: vi.fn(), render: vi.fn() };
+		let previousMermaid: unknown;
+		let previousPurify: unknown;
+
+		beforeEach(() => {
+			previousMermaid = (window as any).__kustoMermaid;
+			previousPurify = (window as any).DOMPurify;
+			mermaidApi.initialize.mockClear();
+			mermaidApi.render.mockReset();
+			mermaidApi.render.mockResolvedValue({ svg: '<svg xmlns="http://www.w3.org/2000/svg"><path/></svg>' });
+			(window as any).__kustoMermaid = mermaidApi;
+			(window as any).DOMPurify = { sanitize: (value: string) => value };
+			FakeToastEditor.lastViewer = undefined;
+		});
+		afterEach(() => {
+			(window as any).__kustoMermaid = previousMermaid;
+			(window as any).DOMPurify = previousPurify;
+		});
+
+		/** Runs the editor's registered plugins against a minimal ProseMirror context and returns their keys. */
+		function registeredWysiwygPluginKeys(editor: FakeToastEditor): string[] {
+			class FakePluginKey { constructor(public name: string) {} }
+			class FakePlugin { constructor(public spec: { key: FakePluginKey }) {} }
+			const context = { pmState: { Plugin: FakePlugin, PluginKey: FakePluginKey }, pmView: {} };
+			return (editor.options.plugins ?? []).flatMap((entry) => {
+				const plugin = (Array.isArray(entry) ? entry[0] : entry) as (ctx: unknown) => { wysiwygPlugins?: Array<() => FakePlugin> };
+				return (plugin(context).wysiwygPlugins ?? []).map((create) => create().spec.key.name);
+			});
+		}
+
+		/** Adds the pane TOAST UI shows beside the source in Markdown mode. */
+		function addMarkdownModePreview(editorHost: HTMLElement, diagramSource: string): HTMLElement {
+			const pane = document.createElement('div');
+			pane.className = 'toastui-editor-md-preview';
+			const contents = document.createElement('div');
+			contents.className = 'toastui-editor-contents';
+			const pre = document.createElement('pre');
+			const code = document.createElement('code');
+			code.className = 'language-mermaid';
+			code.textContent = diagramSource;
+			pre.appendChild(code);
+			contents.appendChild(pre);
+			pane.appendChild(contents);
+			editorHost.appendChild(pane);
+			return contents;
+		}
+
+		it('shows WYSIWYG diagrams through the editor plugin, never as a side pane', async () => {
+			const { section, editor } = await mountSection(source);
+			expect(registeredWysiwygPluginKeys(editor)).toEqual(['kwMermaidInline']);
+			expect(section.querySelector('.kw-markdown-mermaid-preview')).toBeNull();
+			assertExactText(section, source);
+		});
+
+		it('re-renders Markdown-mode preview diagrams after TOAST UI redraws it, once for a burst of redraws', async () => {
+			vi.useFakeTimers();
+			const { section, editor, editorHost } = await mountSection(source, 'markdown');
+			const preview = addMarkdownModePreview(editorHost, flowchart);
+
+			editor.options.events.afterPreviewRender?.();
+			editor.options.events.afterPreviewRender?.();
+			editor.options.events.afterPreviewRender?.();
+			expect(mermaidApi.render).not.toHaveBeenCalled();
+
+			await vi.waitFor(() => expect(preview.querySelector('pre + .kw-mermaid-diagram svg')).toBeTruthy());
+			expect(mermaidApi.render).toHaveBeenCalledTimes(1);
+			expect(mermaidApi.render).toHaveBeenCalledWith(expect.any(String), flowchart);
+			assertExactText(section, source);
+		});
+
+		it('abandons a pending Markdown-mode preview render when the editor is disposed', async () => {
+			vi.useFakeTimers();
+			const { section, editor, editorHost } = await mountSection(source, 'markdown');
+			const preview = addMarkdownModePreview(editorHost, flowchart);
+
+			editor.options.events.afterPreviewRender?.();
+			section.getEditorApi()?.dispose();
+			// Dispose empties the editor host; put the pane back so a surviving timer would find it.
+			editorHost.appendChild(preview.parentElement!);
+			await vi.advanceTimersByTimeAsync(1000);
+			await flushCallbacks();
+
+			expect(mermaidApi.render).not.toHaveBeenCalled();
+			expect(preview.querySelector('.kw-mermaid-diagram')).toBeNull();
+		});
+
+		it('renders Preview-tab diagrams when the viewer opens and after TOAST UI redraws it', async () => {
+			const { section } = await mountSection(source, 'preview');
+			(section as any)._initViewer(source);
+			const viewerHost = section.querySelector('#authored-markdown_md_viewer') as HTMLElement;
+
+			await vi.waitFor(() => expect(viewerHost.querySelector('pre + .kw-mermaid-diagram svg')).toBeTruthy());
+			expect(mermaidApi.render).toHaveBeenCalledWith(expect.any(String), flowchart);
+
+			const viewer = FakeToastEditor.lastViewer!;
+			viewer.options.initialValue = source.replace('A --> B', 'A --> C');
+			viewer.renderViewerHtml();
+			expect(viewerHost.querySelector('.kw-mermaid-diagram')).toBeNull();
+			viewer.options.events.afterPreviewRender?.();
+
+			await vi.waitFor(() => expect(viewerHost.querySelector('pre + .kw-mermaid-diagram svg')).toBeTruthy());
+			expect(mermaidApi.render).toHaveBeenLastCalledWith(expect.any(String), 'flowchart LR\n  A --> C');
+		});
 	});
 
 	it('keeps focus, theme, layout, mode projection and automatic preview fitting passive', async () => {

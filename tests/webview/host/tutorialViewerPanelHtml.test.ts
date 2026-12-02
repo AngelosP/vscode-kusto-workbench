@@ -20,6 +20,18 @@ describe('TutorialViewerPanel HTML template', () => {
 		expect(panelSource).not.toContain('.replace(/{{codiconsFontUri}}/g');
 	});
 
+	it('configures local Mermaid with the existing tutorial script nonce', () => {
+		const root = process.cwd();
+		const template = readFileSync(join(root, 'src', 'webview', 'tutorial-viewer.html'), 'utf8');
+		const panelSource = readFileSync(join(root, 'src', 'host', 'tutorials', 'tutorialViewerPanel.ts'), 'utf8');
+
+		expect(template).toContain('mermaidUrl: "{{mermaidUrl}}"');
+		expect(template).toContain('scriptNonce: "{{scriptNonce}}"');
+		expect(panelSource).toContain('.replace(/{{mermaidUrl}}/g, String(mermaidUri))');
+		expect(panelSource).toContain('.replace(/{{scriptNonce}}/g, nonce)');
+		expect(template.indexOf('scriptNonce: "{{scriptNonce}}"')).toBeLessThan(template.indexOf('tutorialViewerBundleUri'));
+	});
+
 	it('marks tutorials seen only when the webview explicitly requests it', () => {
 		const root = process.cwd();
 		const panelSource = readFileSync(join(root, 'src', 'host', 'tutorials', 'tutorialViewerPanel.ts'), 'utf8');

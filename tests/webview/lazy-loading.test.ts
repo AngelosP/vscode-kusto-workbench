@@ -16,15 +16,19 @@ describe('lazy vendor loading', () => {
 			appendedNodes.push(node as Element);
 			return node;
 		});
+
 		delete (window as any).echarts;
 		delete (window as any).toastui;
 		delete (window as any).marked;
 		delete (window as any).DOMPurify;
+		delete (window as any).__kustoMermaid;
 		delete (window as any).define;
 		delete (window as any).module;
 		delete (window as any).exports;
 		(window as any).__kustoQueryEditorConfig = {
 			echartsUrl: 'https://example.test/echarts.webview.js',
+			mermaidUrl: 'https://example.test/mermaid.webview.js',
+			scriptNonce: 'trusted-tutorial-nonce',
 			markedUrl: 'https://example.test/marked.min.js',
 			purifyUrl: 'https://example.test/purify.min.js',
 			toastUiEditorUrl: 'https://example.test/toastui.webview.js',
@@ -33,6 +37,41 @@ describe('lazy vendor loading', () => {
 				'https://example.test/toastui-b.css',
 			],
 		};
+	});
+
+	it('ensureMermaidLoaded disables AMD during evaluation and restores globals', async () => {
+		const amd = { enabled: true };
+		const savedDefine = { amd };
+		const savedModule = { name: 'module' };
+		const savedExports = { name: 'exports' };
+		(window as any).define = savedDefine;
+		(window as any).module = savedModule;
+		(window as any).exports = savedExports;
+		const { ensureMermaidLoaded } = await importLazyVendor();
+		const loading = ensureMermaidLoaded();
+		let script: HTMLScriptElement | undefined;
+		await vi.waitFor(() => {
+			script = appendedNodes.find((node) => node.tagName === 'SCRIPT') as HTMLScriptElement | undefined;
+			expect(script).toBeDefined();
+		});
+		expect(script!.src).toContain('mermaid.webview.js');
+		expect(script!.nonce).toBe('trusted-tutorial-nonce');
+		expect(savedDefine.amd).toBeUndefined();
+		expect((window as any).module).toBeUndefined();
+		expect((window as any).exports).toBeUndefined();
+		(window as any).__kustoMermaid = { render: vi.fn() };
+		script!.onload?.(new Event('load'));
+		await expect(loading).resolves.toBeUndefined();
+		expect(savedDefine.amd).toBe(amd);
+		expect((window as any).module).toBe(savedModule);
+		expect((window as any).exports).toBe(savedExports);
+	});
+
+	it('ensureMermaidLoaded reports missing local configuration', async () => {
+		(window as any).__kustoQueryEditorConfig.mermaidUrl = '';
+		const { ensureMermaidLoaded } = await importLazyVendor();
+		await expect(ensureMermaidLoaded()).rejects.toThrow('no local Mermaid asset is configured');
+		expect(appendedNodes.filter((node) => node.tagName === 'SCRIPT')).toHaveLength(0);
 	});
 
 	it('ensureMarkdownPreviewLibsLoaded is idempotent and injects marked and DOMPurify scripts', async () => {

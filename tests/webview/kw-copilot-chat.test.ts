@@ -1,11 +1,19 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { html, render, nothing } from 'lit';
+vi.mock('../../src/webview/shared/lazy-vendor.js', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('../../src/webview/shared/lazy-vendor.js')>();
+	return { ...actual, ensureMarkdownPreviewLibsLoaded: vi.fn() };
+});
 import '../../src/webview/components/kw-copilot-chat.js';
 import type { KwCopilotChat, CopilotTool, ChatMessageEntry } from '../../src/webview/components/kw-copilot-chat.js';
+import { ensureMarkdownPreviewLibsLoaded } from '../../src/webview/shared/lazy-vendor.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 let container: HTMLDivElement;
+let originalMarkdownGlobals: Record<string, unknown>;
+
+const markdownGlobalKeys = ['marked', 'DOMPurify', '__kustoMermaid'] as const;
 
 function createChat(boxId = 'test_box'): KwCopilotChat {
 	render(html`<kw-copilot-chat box-id=${boxId}></kw-copilot-chat>`, container);
@@ -33,11 +41,17 @@ function getAllShadowEls(el: KwCopilotChat, selector: string): HTMLElement[] {
 beforeEach(() => {
 	container = document.createElement('div');
 	document.body.appendChild(container);
+	originalMarkdownGlobals = Object.fromEntries(markdownGlobalKeys.map((key) => [key, (window as any)[key]]));
+	vi.mocked(ensureMarkdownPreviewLibsLoaded).mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => {
 	render(nothing, container);
 	container.remove();
+	for (const key of markdownGlobalKeys) {
+		if (originalMarkdownGlobals[key] === undefined) delete (window as any)[key];
+		else (window as any)[key] = originalMarkdownGlobals[key];
+	}
 	vi.restoreAllMocks();
 });
 
@@ -92,6 +106,61 @@ describe('kw-copilot-chat — initialization', () => {
 		const tipEl = getShadowEl(el, '.msg-notification');
 		expect(tipEl).toBeTruthy();
 		expect(tipEl!.textContent).toContain('Kusto Workbench custom agent');
+	});
+});
+
+describe('kw-copilot-chat — Mermaid Markdown', () => {
+	it('renders assistant Mermaid fences without replacing their authored code', async () => {
+		(window as any).marked = {
+			parse: (markdown: string) => markdown.replace(
+				/```mermaid\n([\s\S]*?)\n```/g,
+				'<pre><code class="language-mermaid">$1</code></pre>',
+			),
+		};
+		(window as any).DOMPurify = { sanitize: (value: string) => value };
+		(window as any).__kustoMermaid = {
+			initialize: vi.fn(),
+			render: vi.fn().mockResolvedValue({ svg: '<svg xmlns="http://www.w3.org/2000/svg"><path/></svg>' }),
+		};
+
+		const el = createChat();
+		await waitUpdate(el);
+		el.appendMessage('assistant', '```mermaid\nflowchart LR\n  A --> B\n```');
+		await waitUpdate(el);
+		await vi.waitFor(() => expect(getShadowEl(el, '.msg-assistant .kw-mermaid-diagram svg')).toBeTruthy());
+
+		expect(getShadowEl(el, '.msg-assistant pre code')?.textContent).toContain('flowchart LR');
+		expect(getShadowEl(el, '.msg-assistant .kw-mermaid-diagram')?.textContent).toBe('');
+	});
+
+	it('renders Mermaid in the first assistant message after lazy Markdown libraries load', async () => {
+		delete (window as any).marked;
+		delete (window as any).DOMPurify;
+		delete (window as any).__kustoMermaid;
+		let resolveLibraries!: () => void;
+		vi.mocked(ensureMarkdownPreviewLibsLoaded).mockReturnValue(new Promise<void>((resolve) => {
+			resolveLibraries = resolve;
+		}));
+
+		const el = createChat();
+		await waitUpdate(el);
+		el.appendMessage('assistant', '```mermaid\nflowchart LR\n  A --> B\n```');
+		await waitUpdate(el);
+		expect(getShadowEl(el, '.msg-assistant .kw-mermaid-diagram')).toBeNull();
+		expect(ensureMarkdownPreviewLibsLoaded).toHaveBeenCalledOnce();
+
+		(window as any).marked = {
+			parse: () => '<pre><code class="language-mermaid">flowchart LR\n  A --&gt; B</code></pre>',
+		};
+		(window as any).DOMPurify = { sanitize: (value: string) => value };
+		(window as any).__kustoMermaid = {
+			initialize: vi.fn(),
+			render: vi.fn().mockResolvedValue({ svg: '<svg xmlns="http://www.w3.org/2000/svg"><path/></svg>' }),
+		};
+		resolveLibraries();
+
+		await vi.waitFor(() => expect(getShadowEl(el, '.msg-assistant .kw-mermaid-diagram svg')).toBeTruthy());
+		expect(getShadowEl(el, '.msg-assistant pre code')?.textContent).toContain('flowchart LR');
 	});
 });
 

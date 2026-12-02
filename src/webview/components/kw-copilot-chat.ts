@@ -8,6 +8,7 @@ import { scrollbarSheet } from '../shared/scrollbar-styles.js';
 import { pushDismissable, removeDismissable } from './dismiss-stack.js';
 import { registerPageScrollDismissable } from '../core/page-scroll-dismiss.js';
 import { ensureMarkdownPreviewLibsLoaded } from '../shared/lazy-vendor.js';
+import { renderMermaidBlocks } from '../shared/mermaid-renderer.js';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -180,6 +181,7 @@ export class KwCopilotChat extends LitElement {
 		if (changed.has('_messages')) {
 			if (this._suppressNextMessageAutoScroll) this._suppressNextMessageAutoScroll = false;
 			else this._autoScrollIfPinned();
+			this._renderMermaidDiagrams();
 		}
 	}
 
@@ -507,20 +509,32 @@ export class KwCopilotChat extends LitElement {
 	}
 
 	private _ensureMarkdownPreviewLibsForRender(): void {
-		const w = globalThis as Record<string, unknown>;
-		const marked = w['marked'] as { parse?: (src: string) => string } | undefined;
-		const DOMPurify = w['DOMPurify'] as { sanitize?: (html: string) => string } | undefined;
-		if (marked?.parse && DOMPurify?.sanitize) {
-			return;
-		}
+		if (this._hasMarkdownPreviewLibs()) return;
 		if (this._markdownPreviewLibsRequested) {
 			return;
 		}
 		this._markdownPreviewLibsRequested = true;
 		void ensureMarkdownPreviewLibsLoaded()
-			.then(() => this.requestUpdate())
+			.then(async () => {
+				if (!this.isConnected || !this._hasMarkdownPreviewLibs()) return;
+				await this.requestUpdate();
+				this._renderMermaidDiagrams();
+			})
 			.catch(() => {})
 			.finally(() => { this._markdownPreviewLibsRequested = false; });
+	}
+
+	private _hasMarkdownPreviewLibs(): boolean {
+		const w = globalThis as Record<string, unknown>;
+		const marked = w['marked'] as { parse?: (src: string) => string } | undefined;
+		const DOMPurify = w['DOMPurify'] as { sanitize?: (html: string) => string } | undefined;
+		return typeof marked?.parse === 'function' && typeof DOMPurify?.sanitize === 'function';
+	}
+
+	private _renderMermaidDiagrams(): void {
+		for (const message of this.renderRoot.querySelectorAll('.msg-assistant, .msg-clarifying-question-text')) {
+			void renderMermaidBlocks(message).catch((error: unknown) => console.error('[kusto] Copilot Mermaid render failed.', error));
+		}
 	}
 
 	private _renderUserMessage(msg: ChatMessageEntry) {

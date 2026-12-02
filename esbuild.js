@@ -349,6 +349,30 @@ async function main() {
 		console.warn('[watch] failed to copy OverlayScrollbars CSS:', e && e.message ? e.message : e);
 	}
 	try {
+		const mermaidOutDir = path.join(__dirname, 'dist', 'webview', 'vendor', 'mermaid');
+		await fs.promises.mkdir(mermaidOutDir, { recursive: true });
+		await esbuild.build({
+			entryPoints: ['src/webview/shared/mermaid-entry.ts'],
+			bundle: true,
+			format: 'iife',
+			platform: 'browser',
+			target: 'es2022',
+			define: { define: 'undefined' },
+			minify: production,
+			sourcemap: !production,
+			sourcesContent: false,
+			outfile: path.join(mermaidOutDir, 'mermaid.webview.js'),
+			tsconfig: 'tsconfig.webview.json',
+			logLevel: 'silent',
+		});
+		await fs.promises.copyFile(
+			path.join(__dirname, 'node_modules', 'mermaid', 'LICENSE'),
+			path.join(mermaidOutDir, 'LICENSE.txt')
+		);
+	} catch (e) {
+		console.warn('[watch] failed to bundle Mermaid:', e && e.message ? e.message : e);
+	}
+	try {
 		const cssCtx = await esbuild.context({
 			entryPoints: [path.join(__dirname, 'src', 'webview', 'styles', 'index.css')],
 			bundle: true,
@@ -624,23 +648,26 @@ async function main() {
 			'mcp-connector/licenses/MODEL_CONTEXT_PROTOCOL_LICENSE.txt',
 			'mcp-connector/licenses/EXTRACT_ZIP_LICENSE.txt',
 			'mcp-connector/licenses/JSONC_PARSER_LICENSE.txt',
+			'webview/vendor/mermaid/mermaid.webview.js',
+			'webview/vendor/mermaid/LICENSE.txt',
 		]) {
 			if (!fs.existsSync(path.join(__dirname, 'dist', requiredArtifact))) {
 				throw new Error(`Missing required production artifact: ${requiredArtifact}`);
 			}
 		}
 		const BASELINES = {
-			'extension.js':                                        2501,
+			'extension.js':                                        2502,
 			'workbench-mcp-bridge.js':                              431,
 			'mcp-connector/connector.cjs':                           700,
 			'external-mcp-provider.js':                               80,
 			'external-mcp-setup.js':                                  150,
-			'webview/webview.bundle.js':                           3299,
-			'webview/md-editor.bundle.js':                          306,
+			'webview/webview.bundle.js':                           3306,
+			'webview/md-editor.bundle.js':                          308,
 			'webview/tutorial-viewer.bundle.js':                    154,
 			'webview/first-launch-setup.bundle.js':                  41,
 			'queryEditor/vendor/echarts/echarts.webview.js':        646,
 			'queryEditor/vendor/toastui-editor/toastui-editor.webview.js': 603,
+			'webview/vendor/mermaid/mermaid.webview.js':            3429,
 			'monaco/':                                            11445,
 		};
 		const BUFFER_KB = 50;

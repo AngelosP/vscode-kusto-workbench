@@ -261,6 +261,7 @@ export class TutorialViewerPanel {
 		const bundleUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'dist', 'webview', 'tutorial-viewer.bundle.js'));
 		const markedUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'dist', 'webview', 'vendor', 'marked.min.js'));
 		const purifyUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'dist', 'webview', 'vendor', 'purify.min.js'));
+		const mermaidUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'dist', 'webview', 'vendor', 'mermaid', 'mermaid.webview.js'));
 		const codiconsFontUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'dist', 'monaco', 'vs', 'base', 'browser', 'ui', 'codicons', 'codicon', 'codicon.ttf'));
 		const csp = [
 			"default-src 'none'",
@@ -275,6 +276,8 @@ export class TutorialViewerPanel {
 			.replace(/{{tutorialViewerBundleUri}}/g, String(bundleUri))
 			.replace(/{{markedUri}}/g, String(markedUri))
 			.replace(/{{purifyUri}}/g, String(purifyUri))
+			.replace(/{{mermaidUrl}}/g, String(mermaidUri))
+			.replace(/{{scriptNonce}}/g, nonce)
 			.replace(/{{codiconFontUri}}/g, String(codiconsFontUri));
 	}
 

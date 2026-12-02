@@ -19,6 +19,7 @@ describe('Markdown compatibility editor HTML template', () => {
 
 		const markedIndex = template.indexOf('{{markedUri}}');
 		const purifyIndex = template.indexOf('{{purifyUri}}');
+		const mermaidIndex = template.indexOf('{{mermaidUri}}');
 		const codiconIndex = template.indexOf('{{codiconFontUri}}');
 		const mdBundleIndex = template.indexOf('{{mdEditorBundleUri}}');
 
@@ -26,10 +27,12 @@ describe('Markdown compatibility editor HTML template', () => {
 		expect(template).toMatch(/@font-face[\s\S]*font-family:\s*["']?codicon["']?[\s\S]*{{codiconFontUri}}/);
 		expect(markedIndex).toBeGreaterThanOrEqual(0);
 		expect(purifyIndex).toBeGreaterThanOrEqual(0);
+		expect(mermaidIndex).toBeGreaterThanOrEqual(0);
 		expect(codiconIndex).toBeGreaterThanOrEqual(0);
 		expect(mdBundleIndex).toBeGreaterThanOrEqual(0);
 		expect(markedIndex).toBeLessThan(mdBundleIndex);
 		expect(purifyIndex).toBeLessThan(mdBundleIndex);
+		expect(mermaidIndex).toBeLessThan(mdBundleIndex);
 		expect(codiconIndex).toBeLessThan(mdBundleIndex);
 	});
 
@@ -52,18 +55,23 @@ describe('Markdown compatibility editor HTML template', () => {
 		const html = await getMdEditorHtml(webview, extensionUri, context);
 		const markedIndex = html.indexOf('marked.min.js');
 		const purifyIndex = html.indexOf('purify.min.js');
+		const mermaidIndex = html.indexOf('mermaidUrl:');
 		const codiconIndex = html.indexOf('codicon.ttf');
 		const mdBundleIndex = html.indexOf('md-editor.bundle.js');
 
 		expect(html).not.toContain('{{markedUri}}');
 		expect(html).not.toContain('{{purifyUri}}');
+		expect(html).not.toContain('{{mermaidUri}}');
 		expect(html).not.toContain('{{codiconFontUri}}');
 		expect(markedIndex).toBeGreaterThanOrEqual(0);
 		expect(purifyIndex).toBeGreaterThanOrEqual(0);
+		expect(mermaidIndex).toBeGreaterThanOrEqual(0);
 		expect(codiconIndex).toBeGreaterThanOrEqual(0);
 		expect(mdBundleIndex).toBeGreaterThanOrEqual(0);
 		expect(markedIndex).toBeLessThan(mdBundleIndex);
 		expect(purifyIndex).toBeLessThan(mdBundleIndex);
+		expect(mermaidIndex).toBeLessThan(mdBundleIndex);
+		expect(html).toContain('/dist/webview/vendor/mermaid/mermaid.webview.js');
 		expect(codiconIndex).toBeLessThan(mdBundleIndex);
 	});
 });

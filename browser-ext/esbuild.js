@@ -207,8 +207,23 @@ function getDirSize(dir) {
 }
 
 const totalSize = getDirSize(DIST);
+const mermaidBundle = path.join(DIST, 'dist', 'webview', 'vendor', 'mermaid', 'mermaid.webview.js');
+const mermaidLicense = path.join(DIST, 'dist', 'webview', 'vendor', 'mermaid', 'LICENSE.txt');
+const MAX_MERMAID_BUNDLE_BYTES = 4 * 1024 * 1024;
+const MAX_BROWSER_EXTENSION_BYTES = 100 * 1024 * 1024;
+if (!fs.existsSync(mermaidBundle) || !fs.existsSync(mermaidLicense)) {
+	throw new Error('Browser extension is missing the local Mermaid bundle or its license.');
+}
+const mermaidBundleSize = fs.statSync(mermaidBundle).size;
+if (mermaidBundleSize > MAX_MERMAID_BUNDLE_BYTES) {
+	throw new Error(`Mermaid browser bundle exceeds the ${MAX_MERMAID_BUNDLE_BYTES} byte limit.`);
+}
+if (totalSize > MAX_BROWSER_EXTENSION_BYTES) {
+	throw new Error(`Browser extension artifact exceeds the ${MAX_BROWSER_EXTENSION_BYTES} byte limit.`);
+}
 console.log(`\nDone! Output: browser-ext/dist/`);
-console.log(`Total size: ${(totalSize / 1024 / 1024).toFixed(1)} MB`);
+console.log(`Total size: ${(totalSize / 1024 / 1024).toFixed(1)} MB (limit ${(MAX_BROWSER_EXTENSION_BYTES / 1024 / 1024).toFixed(0)} MB)`);
+console.log(`Mermaid asset: ${(mermaidBundleSize / 1024 / 1024).toFixed(2)} MB (limit ${(MAX_MERMAID_BUNDLE_BYTES / 1024 / 1024).toFixed(0)} MB)`);
 console.log(`\nTo load in Chrome/Edge:`);
 console.log(`  1. Go to chrome://extensions (or edge://extensions)`);
 console.log(`  2. Enable "Developer mode"`);

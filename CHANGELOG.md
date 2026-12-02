@@ -5,6 +5,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [5.2.0] - Unreleased
 
+* Mermaid diagrams now render wherever Markdown does (Markdown sections, standalone `.md`/`.mdx`/`.kqlx`/`.sqlx` files, Copilot chat and tutorials). In the editor the diagram appears directly under its code block, updates as you type, follows the VS Code theme, and is never saved into the Markdown file.
 * Added a native External Tools Integration walkthrough covering setup, Copilot CLI, Vera, Scout, Microsoft Copilot Local Code, other MCP clients, verification, and cleanup.
 * Better search experience for Kusto and SQL schemas.
 * Reduced Kusto language-worker memory usage by avoiding large decoded source copies and sharing cached database symbols across cluster/database aliases.

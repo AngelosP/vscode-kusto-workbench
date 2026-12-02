@@ -154,6 +154,9 @@ export async function getQueryEditorHtml(
 	const purifyUrl = withCacheBuster(
 		webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'dist', 'webview', 'vendor', 'purify.min.js')).toString()
 	);
+	const mermaidUrl = withCacheBuster(
+		webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'dist', 'webview', 'vendor', 'mermaid', 'mermaid.webview.js')).toString()
+	);
 
 	const echartsUrl = withCacheBuster(
 		webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'dist', 'queryEditor', 'vendor', 'echarts', 'echarts.webview.js')).toString()
@@ -199,6 +202,7 @@ export async function getQueryEditorHtml(
 		.replaceAll('{{copilotLogoUri}}', copilotLogoUri)
 		.replaceAll('{{markedUrl}}', markedUrl)
 		.replaceAll('{{purifyUrl}}', purifyUrl)
+		.replaceAll('{{mermaidUrl}}', mermaidUrl)
 		.replaceAll('{{monacoVsUri}}', monacoVsUri)
 		.replaceAll('{{monacoLoaderUri}}', withCacheBuster(monacoLoaderUri))
 		.replaceAll('{{monacoCssUri}}', withCacheBuster(monacoCssUri))

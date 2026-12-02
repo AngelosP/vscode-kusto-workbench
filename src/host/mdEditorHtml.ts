@@ -49,6 +49,9 @@ export async function getMdEditorHtml(
 	const purifyUri = withCacheBuster(
 		webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'dist', 'webview', 'vendor', 'purify.min.js')).toString()
 	);
+	const mermaidUri = withCacheBuster(
+		webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'dist', 'webview', 'vendor', 'mermaid', 'mermaid.webview.js')).toString()
+	);
 	const codiconFontUri = withCacheBuster(
 		webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'dist', 'monaco', 'vs', 'base', 'browser', 'ui', 'codicons', 'codicon', 'codicon.ttf')).toString()
 	);
@@ -70,6 +73,7 @@ export async function getMdEditorHtml(
 		.replaceAll('{{toastUiEditorJsUri}}', toastUiEditorJsUri)
 		.replaceAll('{{markedUri}}', markedUri)
 		.replaceAll('{{purifyUri}}', purifyUri)
+		.replaceAll('{{mermaidUri}}', mermaidUri)
 		.replaceAll('{{codiconFontUri}}', codiconFontUri)
 		.replaceAll('{{vscodeApiJsUri}}', vscodeApiJsUri)
 		.replaceAll('{{mdEditorBundleUri}}', mdEditorBundleUri)
